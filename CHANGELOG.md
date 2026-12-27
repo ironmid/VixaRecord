@@ -1,0 +1,24 @@
+# VixaRecord changes
+
+## 1.1.0
+
+- Instant replay with a bounded 15 or 30 second RAM window and independent MP4 export.
+- Built-in and editable profiles, CFR, file size estimates and adjustable storage protection.
+- Launcher shortcut, Quick Settings tile setup, countdown skip, floating controls and optional Do Not Disturb.
+- New English and Turkish screenshots, release signing and automated publication after verification.
+
+## 1.0.0 · initial release candidate
+
+- New app identity, native Android studio, library and preferences in English and Turkish.
+- Screen-shaped MP4 capture and automatic segmentation when the source changes size.
+- H.264 and H.265, configurable resolution caps, frame rates and bitrates.
+- Device audio and microphone capture with mixed or independent AAC tracks.
+- Countdown, pause, resume, screen-off stop, automatic timer and Quick Settings controls.
+- Local MP4 library with sorting, multi-share and deletion confirmation.
+- GitHub release workflow and localized F-Droid metadata.
+
+### Validation notes
+
+Android 15 emulator recordings preserved the screen shape across 720 × 1600 and 1600 × 720 files. Pause and resume worked with two 48 kHz AAC tracks. The emulator had no physical microphone input. Real device audio quality, sustained high frame rates, HEVC and manufacturer-specific restrictions still need hardware testing.
+
+During some recordings Android hid the recorder window and displayed a security message. Affected frames were black. The launcher was visible in the recorded video. Android capture restrictions are respected. Rotation creates separate files and can introduce a short gap while the encoder restarts.

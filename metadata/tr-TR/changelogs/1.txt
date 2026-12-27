@@ -1,0 +1,1 @@
+İlk VixaRecord sürümü. Ekran oranında MP4 kaydı, karışık veya ayrı ses kanalları, duraklatma, geri sayım, otomatik durdurma ve yerel arşiv.

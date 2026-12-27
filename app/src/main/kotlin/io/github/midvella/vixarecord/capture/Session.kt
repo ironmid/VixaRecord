@@ -1,0 +1,284 @@
+package io.github.midvella.vixarecord.capture
+
+import android.content.Context
+import android.graphics.Point
+import android.hardware.display.DisplayManager
+import android.hardware.display.VirtualDisplay
+import android.media.AudioManager
+import android.media.projection.MediaProjection
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.PowerManager
+import android.os.SystemClock
+import android.util.Log
+import io.github.midvella.vixarecord.R
+import android.view.Display
+import android.view.WindowManager
+import io.github.midvella.vixarecord.domain.*
+
+@Suppress("DEPRECATION")
+fun Context.screen(): Frame {
+    val wm = getSystemService(WindowManager::class.java)
+    if (Build.VERSION.SDK_INT >= 30) {
+        val bounds = wm.maximumWindowMetrics.bounds
+        return Frame(bounds.width(), bounds.height())
+    }
+    val pixels = Point()
+    wm.defaultDisplay.getRealSize(pixels)
+    return Frame(pixels.x, pixels.y)
+}
+
+enum class Phase { READY, PREPARING, COUNTDOWN, LIVE, PAUSED, SAVING }
+data class Status(
+    val phase: Phase = Phase.READY,
+    val seconds: Long = 0,
+    val encoding: Encoding? = null,
+    val replaySeconds: Int = 0
+) {
+    val size get() = encoding?.size
+    val active get() = phase == Phase.LIVE || phase == Phase.PAUSED
+}
+
+/** All commands and platform callbacks are serialized on the capture handler. */
+class Session(
+    private val context: Context,
+    private val worker: Handler,
+    private val projection: MediaProjection,
+    private val profile: Profile,
+    private val controls: Controls,
+    private val notice: (Int) -> Unit,
+    private val report: (Status) -> Unit,
+    private val saved: (Uri) -> Unit,
+    private val muted: () -> Unit,
+    private val ended: (Problem?) -> Unit
+) : MediaProjection.Callback(), DisplayManager.DisplayListener {
+    private val displays = context.getSystemService(DisplayManager::class.java)
+    private val dpi get() = context.resources.configuration.densityDpi
+    private var output: VirtualDisplay? = null
+    private var source = context.screen()
+    private var current: Frame? = null
+    private var fullDisplay = false
+    private var part: Segment? = null
+    private var status = Status(Phase.PREPARING)
+    private var elapsed: Timeline? = null
+    private var closed = false
+    private var startAt = 0L
+    private var retried = false
+    private var audioWarning = false
+    private var export: Thread? = null
+    private val tick = Runnable { guarded { advance() } }
+    private val resize = Runnable { guarded { if (status.phase == Phase.LIVE && changed()) changeSize() } }
+
+    private inline fun guarded(action: () -> Unit) {
+        if (closed) return
+        try { action() } catch (e: Exception) {
+            Log.e("VixaRecord", "Capture stopped", e)
+            stop(e.problemOr(Problem.ENCODER))
+        }
+    }
+
+    fun start() = guarded {
+        during(Problem.PROJECTION) {
+            projection.registerCallback(this, worker)
+            if (Build.VERSION.SDK_INT < 34) displays.registerDisplayListener(this, worker)
+            output = checkNotNull(projection.createVirtualDisplay("VixaRecord", source.width, source.height,
+                dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, null, null, worker))
+        }
+        startAt = SystemClock.elapsedRealtime() + profile.delay * 1000L
+        worker.postDelayed(tick, if (Build.VERSION.SDK_INT >= 34 && profile.delay == 0) 220 else 0)
+    }
+
+    fun skip() = guarded {
+        if (status.phase == Phase.COUNTDOWN) {
+            worker.removeCallbacks(tick)
+            startAt = 0
+            advance()
+        }
+    }
+
+    fun saveReplay() = guarded {
+        if (!status.active || controls.replaySeconds == 0) return
+        if (export?.isAlive == true) {
+            notice(R.string.saving)
+            return
+        }
+        val clip = part?.snapshot()
+        if (clip == null) {
+            notice(R.string.buffer_empty)
+            return
+        }
+        export = kotlin.concurrent.thread(name = "VixaExport") {
+            try {
+                saved(clip.save(context, profile.pattern, controls.reserveMb))
+                notice(R.string.saved)
+            } catch (e: Exception) {
+                Log.w("VixaRecord", "Replay export failed", e)
+                notice(e.problemOr(Problem.WRITE).text)
+            }
+        }
+    }
+
+    private fun advance() {
+        val now = SystemClock.elapsedRealtime()
+        if (now < startAt) {
+            update(Status(Phase.COUNTDOWN, (startAt - now + 999) / 1000))
+            worker.postDelayed(tick, (startAt - now - 1) % 1000 + 1)
+            return
+        }
+        if (status.phase == Phase.COUNTDOWN) {
+            // Remove the overlay on the UI thread before attaching the first surface.
+            update(Status(Phase.PREPARING))
+            context.mainExecutor.execute { worker.postDelayed(tick, 60) }
+            return
+        }
+        try {
+            if (part == null) open()
+            part!!.pump()
+        } catch (e: Exception) {
+            val problem = e.problemOr(Problem.ENCODER)
+            if (retried || part?.wroteVideo == true || status.phase == Phase.PAUSED ||
+                problem !in listOf(Problem.ENCODER, Problem.NO_FRAMES)) throw e
+            retried = true
+            val previous = part?.encoding?.name
+            Log.w("VixaRecord", "Retrying startup with a lower load", e)
+            detach()
+            val result = runCatching { finishPart() }
+            result.exceptionOrNull()?.let { if (it !is CaptureFailure || it.problem != Problem.NO_FRAMES) throw it }
+            open(safe = true, avoid = previous)
+        }
+
+        val duration = elapsed!!.elapsed(SystemClock.elapsedRealtime()) / 1000
+        if (profile.limitMinutes > 0 && duration >= profile.limitMinutes * 60) {
+            stop()
+            return
+        }
+        if (status.seconds != duration) update(status.copy(seconds = duration))
+        val delay = when {
+            status.phase == Phase.PAUSED -> 150L
+            profile.cfr -> 2_000L / (status.encoding!!.fps * 3)
+            else -> 1_000L / status.encoding!!.fps
+        }
+        worker.postDelayed(tick, delay.coerceIn(3L, if (status.phase == Phase.PAUSED) 150L else 12L))
+    }
+
+    private fun open(safe: Boolean = false, avoid: String? = null) {
+        val power = context.getSystemService(PowerManager::class.java)
+        val limited = safe || power.isPowerSaveMode ||
+            power.currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE
+        val nativeRate = if (profile.sound == Sound.SILENT || profile.sampleRate != 0) null else runCatching {
+            context.getSystemService(AudioManager::class.java)
+                .getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)?.toIntOrNull()
+        }.getOrNull()
+        val request = if (safe) profile.copy(codec = Codec.AVC, fps = 30, mbps = 0,
+            shortEdge = if (profile.shortEdge in 1..720) profile.shortEdge else 720) else profile
+        val refresh = displays.getDisplay(Display.DEFAULT_DISPLAY)?.refreshRate ?: 60f
+        val selection = Selection(request.audioDefaults(nativeRate, limited), refresh, limited)
+        val segment = Segment(context, controls) {
+            if (!audioWarning) {
+                audioWarning = true
+                muted()
+            }
+        }
+        part = segment
+        val picture = segment.begin(selection, source, projection, avoid)
+        val plan = picture.encoding
+        during(Problem.PROJECTION) {
+            output!!.resize(plan.size.width, plan.size.height, dpi)
+            output!!.surface = segment.surface
+        }
+        if (elapsed == null) elapsed = Timeline(SystemClock.elapsedRealtime())
+        fullDisplay = source == context.screen()
+        current = source.oriented(profile.direction)
+        update(Status(Phase.LIVE, status.seconds, plan))
+    }
+
+    private fun changed(): Boolean = current?.let {
+        needsNewSegment(it, source.oriented(profile.direction),
+            context.screen().oriented(profile.direction), fullDisplay)
+    } ?: false
+
+    private fun detach() = during(Problem.PROJECTION) { output?.surface = null }
+
+    private fun finishPart(): Uri? {
+        val old = part
+        part = null
+        return old?.finish()?.also(saved)
+    }
+
+    private fun changeSize() {
+        detach()
+        finishPart()
+        retried = false
+        open()
+    }
+
+    override fun onCapturedContentResize(width: Int, height: Int) {
+        if (closed || width <= 0 || height <= 0) return
+        val frame = Frame(width, height)
+        if (frame == source) return
+        source = frame
+        worker.removeCallbacks(resize)
+        // Ignore transient insets and shade animations. Recheck after the display settles.
+        if (part != null) worker.postDelayed(resize, 800)
+    }
+
+    override fun onDisplayChanged(id: Int) {
+        if (id == Display.DEFAULT_DISPLAY) {
+            val size = context.screen()
+            onCapturedContentResize(size.width, size.height)
+        }
+    }
+    override fun onDisplayAdded(id: Int) = Unit
+    override fun onDisplayRemoved(id: Int) = Unit
+    override fun onStop() = stop()
+
+    fun pause() = guarded {
+        if (status.phase == Phase.LIVE) {
+            detach()
+            part!!.pause()
+            elapsed!!.pause(SystemClock.elapsedRealtime())
+            update(status.copy(phase = Phase.PAUSED))
+        }
+    }
+
+    fun resume() = guarded {
+        if (status.phase == Phase.PAUSED) {
+            if (changed()) changeSize() else {
+                part!!.resume()
+                during(Problem.PROJECTION) { output!!.surface = part!!.surface }
+            }
+            elapsed!!.resume(SystemClock.elapsedRealtime())
+            update(status.copy(phase = Phase.LIVE))
+        }
+    }
+
+    fun stop(failure: Problem? = null) {
+        if (closed) return
+        closed = true
+        worker.removeCallbacks(tick)
+        worker.removeCallbacks(resize)
+        update(status.copy(phase = Phase.SAVING))
+        runCatching { displays.unregisterDisplayListener(this) }
+        runCatching { projection.unregisterCallback(this) }
+        runCatching { output?.release() }
+        val problem = try {
+            val uri = finishPart()
+            if (uri != null && failure != null && failure != Problem.RESERVE) Problem.INTERRUPTED else failure
+        } catch (e: Exception) {
+            Log.e("VixaRecord", "Finalization failed", e)
+            val reason = e.problemOr(Problem.FINALIZE)
+            if (reason == Problem.NO_FRAMES && failure != null) failure else reason
+        }
+        runCatching { projection.stop() }
+        export?.join()
+        ended(problem)
+    }
+
+    private fun update(next: Status) {
+        if (next != status) {
+            status = next
+            report(next.copy(replaySeconds = controls.replaySeconds))
+        }
+    }
+}

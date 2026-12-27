@@ -1,0 +1,1 @@
+Anlık yakalamayla son 15 veya 30 saniyeyi bellekte tutun. Yüzen toptan, bildirimden veya stüdyodan kaydedin. Hazır ve özel profiller, sabit kare hızı, uygulama kısayolu, geri sayımı atlama, Rahatsız Etme, depolama koruması ve dakikalık boyut tahmini eklendi. Kayıt sırasında Android’in ekran paylaşımı onayı gerekir.

@@ -1,0 +1,14 @@
+VixaRecord saves local MP4 videos in Movies/VixaRecord on Android 10 and newer. It keeps the shape of your screen, including tablets and tall phones. In automatic orientation, rotating the display starts another clip to avoid cropping.
+
+• Keep up to 15 or 30 seconds of compressed replay in RAM. Memory and keyframes can shorten clips.
+• Save custom presets, enable constant frame rate, estimate size and reserve free space.
+• Start from the launcher or Quick Settings. Optionally enable floating controls and Do Not Disturb.
+• Capture with no sound, microphone, device audio, a mix or two separate AAC tracks.
+• Choose H.264 or H.265, native size or a resolution cap, bitrate and frame rate.
+• Set a countdown or stop timer. Pause and resume in the app or notification.
+• Sort, play, share and delete recordings in the library.
+• Choose English or Turkish, light or dark mode, system colors and interface scale.
+
+The app has no internet permission, advertising or analytics. Android asks before each capture. Apps can restrict video or audio recording. Hardware capabilities affect the actual encoding size and frame rate.
+
+VixaRecord is licensed under GPL-3.0-only.

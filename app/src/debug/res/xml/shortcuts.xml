@@ -1,0 +1,8 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="record" android:icon="@mipmap/launcher"
+        android:shortcutShortLabel="@string/start" android:shortcutLongLabel="@string/start">
+        <intent android:action="io.github.midvella.vixarecord.RECORD"
+            android:targetPackage="io.github.midvella.vixarecord.debug"
+            android:targetClass="io.github.midvella.vixarecord.ui.Studio"/>
+    </shortcut>
+</shortcuts>

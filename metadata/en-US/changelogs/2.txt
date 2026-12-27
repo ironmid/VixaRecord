@@ -1,0 +1,1 @@
+Automatic settings now adapt video and audio to the device. The settings page keeps its position when toggling switches. Transient screen changes no longer trigger a new recording. Improved MP4 finalization, audio fallback and error messages.

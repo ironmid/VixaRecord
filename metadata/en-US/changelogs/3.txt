@@ -1,0 +1,1 @@
+Instant replay keeps up to 15 or 30 seconds in memory. Save from the floating control, notification or studio. Includes built-in and custom profiles, optional constant frame rate, launcher shortcut, countdown skip, Do Not Disturb, storage protection and a per-minute size estimate. Android asks for screen capture consent for each session.

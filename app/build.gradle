@@ -1,0 +1,43 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'io.github.midvella.vixarecord'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'io.github.midvella.vixarecord'
+        minSdk 29
+        targetSdk 36
+        versionCode 3
+        versionName '1.1.0'
+    }
+
+    buildFeatures { buildConfig true }
+
+    buildTypes {
+        debug { applicationIdSuffix '.debug' }
+        release {
+            // Keep APK contents identical for Git and source archive builds.
+            vcsInfo.include = false
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    bundle.language.enableSplit = false
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+}

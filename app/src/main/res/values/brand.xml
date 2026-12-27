@@ -1,0 +1,5 @@
+<resources>
+    <color name="ink">#1B1828</color>
+    <string name="app_name" translatable="false">VixaRecord</string>
+    <string name="source" translatable="false">https://github.com/midvella/VixaRecord</string>
+</resources>

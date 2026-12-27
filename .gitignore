@@ -1,0 +1,46 @@
+# Local Android Studio and Gradle files
+.gradle/
+.kotlin/
+.idea/
+local.properties
+captures/
+*.iml
+
+# Build and release outputs
+build/
+*.apk
+*.aab
+*.idsig
+
+# Local test report 
+/distribution/DURUM.md
+/release-notes.md
+
+# Local credentials
+.env
+.env.*
+!.env.example
+password.txt
+key.properties
+keystore.properties
+signing.properties
+secret.properties
+secrets.properties
+
+# Signing keys and encoded keystores
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pk8
+*.pem
+*.key
+keystore.base64
+*.jks.base64
+*.keystore.base64
+*.p12.base64
+*.pfx.base64
+*.jks.b64
+*.keystore.b64
+*.p12.b64
+*.pfx.b64

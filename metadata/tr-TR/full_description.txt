@@ -1,0 +1,14 @@
+VixaRecord, Android 10 ve üzeri cihazlarda ekranı MP4 olarak Movies/VixaRecord klasörüne kaydeder. Uzun telefonlarda ve tabletlerde ekranın oranını korur. Otomatik yönde ekranı çevirince görüntüyü kırpmamak için yeni bir dosya başlatır.
+
+• Son 15 veya 30 saniyeyi RAM’de tutun. Bellek ve ana kare sınırları klipleri kısaltabilir.
+• Profil kaydedin, sabit kare hızını açın, boyut tahminini görün ve boş alan ayırın.
+• Uygulama simgesinden veya hızlı ayarlardan başlatın. İsteğe bağlı olarak yüzen topu ve Rahatsız Etme modunu açın.
+• Sessiz kayıt, mikrofon, cihaz sesi, karışık ses veya iki ayrı AAC kanalı seçin.
+• H.264 veya H.265 kodlayıcıyı, çözünürlüğü, bit hızını ve kare hızını ayarlayın.
+• Geri sayım veya süre sınırı koyun. Uygulamadan ya da bildirimden duraklatın ve sürdürün.
+• Arşivden kayıtları sıralayın, oynatın, paylaşın veya silin.
+• Türkçe ve İngilizce, açık ve koyu tema, sistem renkleri ve arayüz ölçeği arasından seçim yapın.
+
+Uygulama internet izni istemez, reklam veya analiz içermez. Android her kayıttan önce onay ister. Bazı uygulamalar görüntü veya ses kaydını engelleyebilir. Çıkış boyutu ve kare hızı donanıma bağlıdır.
+
+VixaRecord, GPL-3.0-only lisansıyla dağıtılır.

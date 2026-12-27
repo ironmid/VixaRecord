@@ -1,0 +1,32 @@
+VixaRecord
+Copyright 2026 VixaRecord contributors
+GNU General Public License version 3 only (GPL-3.0-only). See LICENSE.
+
+Source code
+https://github.com/midvella/VixaRecord
+
+VixaRecord was built from scratch.
+
+The Kotlin standard library and Gradle wrapper are distributed under the
+Apache License 2.0. See LICENSES/Apache-2.0.txt.
+
+Historical copyright and license notices
+---------------------------------------
+These credits document the earlier checkout and its components. The current
+build dependencies are listed in app/build.gradle and build.gradle.
+
+Copyright 2026
+GNU General Public License version 3 only. See LICENSE.
+
+Android Open Source Project, SystemUI screen recorder
+Copyright The Android Open Source Project. Apache License 2.0.
+
+AsteriskNG 1.4.2, navigation and recordings list
+Copyright 2026 AsteriskNG contributors. GPL-3.0-only.
+
+Miuix for Compose Multiplatform, AndroidX, Compose Multiplatform UI,
+Material 3, JSpecify, Poko Annotations and Kotlinx Coroutines
+Apache License 2.0. See LICENSES/Apache-2.0.txt.
+
+MaterialKolor 4.1.1
+Copyright 2024 Jordon de Hoog. MIT License. See LICENSES/MIT.txt.

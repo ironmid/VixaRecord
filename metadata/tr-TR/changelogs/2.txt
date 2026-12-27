@@ -1,0 +1,1 @@
+Ses ve video ayarları cihaz özelliklerine göre otomatik seçilebilir. Anahtarlar değişirken ayarlar ekranı konumunu korur. Geçici ekran ölçüsü değişikliklerinde yeni kayıt açılması önlendi. MP4 kaydetme, ses sorunları sırasında kaydı sürdürme ve hata mesajları iyileştirildi.

@@ -1,0 +1,170 @@
+name: VixaRecord Android
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vixarecord-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  verify:
+    name: Test, lint and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      commit: ${{ steps.inspect.outputs.commit }}
+      unsigned_sha: ${{ steps.inspect.outputs.unsigned_sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Run unit tests and Android Lint
+        run: ./gradlew --no-daemon :app:test :app:lintDebug :app:lintRelease
+      - name: Build unsigned release
+        run: ./gradlew --no-daemon :app:assembleRelease
+      - name: Check test results, tag and store metadata
+        id: inspect
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 distribution/verify.py --ci
+          cd app/build/outputs/apk/release
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging app-release-unsigned.apk > badging.txt
+          grep -Fq "package: name='io.github.midvella.vixarecord' " badging.txt
+          if grep -q '^application-debuggable' badging.txt; then
+            echo "::error::Debuggable builds cannot be published."
+            exit 1
+          fi
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "unsigned_sha=$(sha256sum app-release-unsigned.apk | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Save test and lint reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports-${{ github.run_attempt }}
+          path: |
+            app/build/reports/tests/
+            app/build/test-results/
+            app/build/reports/lint-results-*
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Save verified release inputs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned
+          path: |
+            app/build/outputs/apk/release/app-release-unsigned.apk
+            app/build/outputs/apk/release/release-notes.md
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  sign:
+    name: Sign and verify APK
+    needs: verify
+    if: github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    outputs:
+      signed_sha: ${{ steps.sign.outputs.signed_sha }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned
+      - name: Check build artifact and install signing tools
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ needs.verify.outputs.unsigned_sha }}
+        run: |
+          set -euo pipefail
+          printf '%s  app-release-unsigned.apk\n' "$EXPECTED_SHA" | sha256sum --check --strict
+          test -s release-notes.md
+          sdkmanager "build-tools;36.0.0"
+      - name: Sign, verify signature and check alignment
+        id: sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${KEYSTORE_BASE64:?Missing KEYSTORE_BASE64}" "${STORE_PASSWORD:?Missing STORE_PASSWORD}"
+          : "${KEY_ALIAS:?Missing KEY_ALIAS}" "${KEY_PASSWORD:?Missing KEY_PASSWORD}"
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          key="$(mktemp "$RUNNER_TEMP/vixarecord.XXXXXXXX")"
+          trap 'rm -f -- "$key"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$key"
+          unset KEYSTORE_BASE64
+          apk="VixaRecord-$GITHUB_REF_NAME.apk"
+          "$tools/apksigner" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD \
+            --out "$apk" app-release-unsigned.apk
+          "$tools/apksigner" verify --verbose --print-certs "$apk" | tee signature.txt
+          if grep -qi 'CN=Android Debug' signature.txt; then
+            echo "::error::Android debug signing certificate rejected."
+            exit 1
+          fi
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          sha256sum "$apk" > SHA256SUMS
+          echo "signed_sha=$(cut -d ' ' -f1 SHA256SUMS)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed
+          path: |
+            VixaRecord-*.apk
+            SHA256SUMS
+            release-notes.md
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  publish:
+    name: Publish GitHub Release
+    needs: [verify, sign]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed
+      - name: Verify release inputs and publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERIFIED_COMMIT: ${{ needs.verify.outputs.commit }}
+          EXPECTED_SHA: ${{ needs.sign.outputs.signed_sha }}
+        run: |
+          set -euo pipefail
+          apk="VixaRecord-$GITHUB_REF_NAME.apk"
+          test -s release-notes.md
+          printf '%s  %s\n' "$EXPECTED_SHA" "$apk" | cmp - SHA256SUMS
+          sha256sum --check --strict SHA256SUMS
+          current=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)
+          if [[ "$current" != "$VERIFIED_COMMIT" ]]; then
+            echo "::error::The tag no longer points to the tested commit."
+            exit 1
+          fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "VixaRecord $GITHUB_REF_NAME" \
+            --notes-file release-notes.md "$apk" SHA256SUMS

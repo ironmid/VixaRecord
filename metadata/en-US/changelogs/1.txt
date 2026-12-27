@@ -1,0 +1,1 @@
+First VixaRecord release. Screen-shaped MP4 capture, mixed or separate audio, pause, countdown, automatic stop and a local clip library.
