@@ -32,7 +32,8 @@ jobs:
           java-version: '21'
           cache: gradle
       - name: Install Android SDK packages
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
       - name: Run unit tests and Android Lint
         run: ./gradlew --no-daemon :app:test :app:lintDebug :app:lintRelease
       - name: Build unsigned release
@@ -95,7 +96,7 @@ jobs:
           set -euo pipefail
           printf '%s  app-release-unsigned.apk\n' "$EXPECTED_SHA" | sha256sum --check --strict
           test -s release-notes.md
-          sdkmanager "build-tools;36.0.0"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0"
       - name: Sign, verify signature and check alignment
         id: sign
         env:
