@@ -1,0 +1,1 @@
+Yüzen top artık gizlenmiyor. Sürükleyip bıraktığınızda en yakın kenara yerleşiyor ve konumunu hatırlıyor. Normal kayıtta tek dokunuşla duraklatın veya sürdürün. Anlık yakalamada son 15 ya da 30 saniyeyi kaydı durdurmadan tekrar tekrar kaydedin. İlk klip yazılırken bir sonraki kaydı sıraya alabilirsiniz. Yeni klipler arşivde hemen görünür.

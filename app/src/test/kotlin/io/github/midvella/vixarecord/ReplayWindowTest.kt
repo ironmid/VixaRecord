@@ -58,7 +58,30 @@ class ReplayWindowTest {
         assertTrue(ring.snapshot(19_000_000).all { it.pts >= 5_000_000L })
     }
 
-    @Test fun heapBudgetReservesSpaceForOneConcurrentExport() {
+    @Test fun repeatedSavesShareFramesWithoutDrainingTheLiveWindow() {
+        for (seconds in listOf(15, 30)) {
+            val ring = ReplayWindow(seconds, 10_000)
+            fun feed(s: Int) {
+                ring.add(frame(s, s % 2 == 0))
+                ring.add(audio(s, 1))
+            }
+            for (s in 0..seconds) feed(s)
+            val first = ring.snapshot(seconds * 1_000_000L)
+            val again = ring.snapshot(seconds * 1_000_000L)
+            assertEquals(first, again)
+            for (s in seconds + 1..seconds + 4) feed(s)
+            val later = ring.snapshot((seconds + 4) * 1_000_000L)
+            assertTrue(later.first().key)
+            assertEquals(4_000_000L, later.first().pts)
+            assertSame(first[8], later.first())
+            assertSame(first[9], later[1])
+            assertEquals((seconds + 4) * 1_000_000L, later.last().pts)
+            assertEquals(0L, first.first().pts)
+            assertEquals(seconds * 1_000_000L, first.last().pts)
+        }
+    }
+
+    @Test fun heapBudgetCapsTheLiveWindow() {
         assertEquals(32_000_000L, ReplayWindow.budget(128_000_000L))
         assertEquals(128L * 1024 * 1024, ReplayWindow.budget(2_000_000_000L))
     }

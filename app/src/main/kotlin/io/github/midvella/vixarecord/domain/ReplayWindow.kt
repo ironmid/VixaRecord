@@ -29,11 +29,16 @@ class ReplayWindow(seconds: Int, private val byteLimit: Long) {
         }
     }
 
-    // Only the list is copied. A single export may hold immutable payloads during rollover.
+    // Only copy references. Later buffer eviction must not change a queued clip.
     fun snapshot(nowUs: Long): List<Sample> {
         val start = sync.firstOrNull { it >= maxOf(nowUs, latest) - span } ?: return emptyList()
-        return samples.dropWhile { it.track != 0 || !it.key || it.pts < start }
-            .filter { it.pts >= start }
+        val clip = ArrayList<Sample>(samples.size)
+        for (sample in samples) {
+            if (sample.pts < start) continue
+            if (clip.isEmpty() && (sample.track != 0 || !sample.key)) continue
+            clip.add(sample)
+        }
+        return clip
     }
 
     companion object {

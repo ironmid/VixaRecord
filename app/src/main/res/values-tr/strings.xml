@@ -129,7 +129,7 @@
     <string name="editing">Kurgu</string>
     <string name="tools">Kontroller ve gizlilik</string>
     <string name="ball">Yüzen kontrol topu</string>
-    <string name="ball_hint">Sürükleyerek taşıyın. Kenara gizlenince dokunarak açın. Tek dokunuşla duraklatın, sürdürün veya son anı kaydedin. Basılı tutarak durdurun. Android tam ekran kaydında topun yerini karartabilir. Diğer pencereleri dışarıda tutmak için tek uygulama seçin.</string>
+    <string name="ball_hint">Sürükleyip bırakın. Top en yakın kenarda görünür kalır ve konumunu hatırlar. Dokunarak kaydı duraklatın, sürdürün veya son anları tekrar kaydedin. Durdurmak için basılı tutun. Android tam ekran kaydında topun yerini karartabilir. Diğer pencereleri dışarıda tutmak için tek uygulama seçin.</string>
     <string name="overlay_denied">Üstte gösterilemiyor. Bildirimi veya stüdyoyu kullanın.</string>
     <string name="quiet">Kayıt sırasında Rahatsız Etme</string>
     <string name="quiet_hint">Rahatsız Etme erişimini verip bu seçeneği açın. Kayıtta yalnızca alarmlara izin veren mod istenir. Görsel bildirimleri ve arama istisnalarını Android yönetir.</string>

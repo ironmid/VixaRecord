@@ -129,7 +129,7 @@
     <string name="editing">Editing</string>
     <string name="tools">Controls and privacy</string>
     <string name="ball">Floating control</string>
-    <string name="ball_hint">Drag to move. Tap the tucked edge to reveal. Tap to pause, resume or save a replay. Hold to stop. Android may mask its area in full-screen recordings. Choose a single app to exclude other windows.</string>
+    <string name="ball_hint">Drag to either edge. The control stays visible and remembers its position. Tap to pause or resume a recording, or save another replay. Hold to stop. Android may mask the control in full-screen recordings. Single-app capture excludes other windows.</string>
     <string name="overlay_denied">Overlay unavailable. Use the notification or studio.</string>
     <string name="quiet">Do Not Disturb while recording</string>
     <string name="quiet_hint">Allow Do Not Disturb access, then turn this option on. Requests alarms-only mode during capture. Android controls visual interruptions and call exceptions.</string>

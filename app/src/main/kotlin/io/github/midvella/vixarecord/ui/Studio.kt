@@ -85,7 +85,7 @@ class Studio : Activity() {
         super.onSaveInstanceState(out)
     }
 
-    private val listener: (Status) -> Unit = ::update
+    private val listener: (Status, Boolean) -> Unit = ::update
 
     override fun onStart() {
         super.onStart()
@@ -109,14 +109,14 @@ class Studio : Activity() {
         runCatching { startActivity(intent) }.onFailure { message(R.string.open_error) }
     }
 
-    private fun update(state: Status) {
+    private fun update(state: Status, clipSaved: Boolean = false) {
         val changed = state.phase != last.phase || state.encoding != last.encoding
         last = state
         if (page == 0) {
             if (changed || state.phase == Phase.COUNTDOWN) refresh()
             else timerText?.text = duration(state.seconds)
         }
-        if (page == 1 && changed) load()
+        if (page == 1 && (changed || clipSaved)) load()
     }
 
     fun load() {

@@ -16,6 +16,9 @@ import io.github.midvella.vixarecord.R
 import android.view.Display
 import android.view.WindowManager
 import io.github.midvella.vixarecord.domain.*
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 @Suppress("DEPRECATION")
 fun Context.screen(): Frame {
@@ -66,7 +69,9 @@ class Session(
     private var startAt = 0L
     private var retried = false
     private var audioWarning = false
-    private var export: Thread? = null
+    // One writer plus one queued tap. Snapshots share immutable samples with the ring.
+    private val exports = if (controls.replaySeconds > 0)
+        ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, ArrayBlockingQueue(1)) else null
     private val tick = Runnable { guarded { advance() } }
     private val resize = Runnable { guarded { if (status.phase == Phase.LIVE && changed()) changeSize() } }
 
@@ -98,8 +103,9 @@ class Session(
     }
 
     fun saveReplay() = guarded {
-        if (!status.active || controls.replaySeconds == 0) return
-        if (export?.isAlive == true) {
+        if (!status.active || exports == null) return
+        // The capture handler is the only producer. Stop also runs on this handler.
+        if (exports.queue.remainingCapacity() == 0) {
             notice(R.string.saving)
             return
         }
@@ -108,7 +114,7 @@ class Session(
             notice(R.string.buffer_empty)
             return
         }
-        export = kotlin.concurrent.thread(name = "VixaExport") {
+        exports.execute {
             try {
                 saved(clip.save(context, profile.pattern, controls.reserveMb))
                 notice(R.string.saved)
@@ -271,7 +277,8 @@ class Session(
             if (reason == Problem.NO_FRAMES && failure != null) failure else reason
         }
         runCatching { projection.stop() }
-        export?.join()
+        exports?.shutdown()
+        exports?.awaitTermination(Long.MAX_VALUE, TimeUnit.NANOSECONDS)
         ended(problem)
     }
 

@@ -19,12 +19,12 @@ import io.github.midvella.vixarecord.ui.Studio
 object Live {
     var status = Status()
         private set
-    val observers = mutableSetOf<(Status) -> Unit>()
-    fun set(context: Context, value: Status) {
+    val observers = mutableSetOf<(Status, Boolean) -> Unit>()
+    fun set(context: Context, value: Status, clipSaved: Boolean = false) {
         val changed = status.phase != value.phase
         status = value
         if (changed) Log.d("VixaRecord", "Phase ${value.phase}")
-        observers.toList().forEach { it(value) }
+        observers.toList().forEach { it(value, clipSaved) }
         if (changed) TileService.requestListeningState(context, ComponentName(context, Shortcut::class.java))
     }
 }
@@ -47,10 +47,6 @@ class CaptureService : Service() {
     private var overlay: Overlay? = null
     private val quiet by lazy { QuietMode(this) }
 
-    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
-        super.onConfigurationChanged(newConfig)
-        overlay?.reposition?.invoke()
-    }
     private val screenOff = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action == Intent.ACTION_SCREEN_OFF) worker.post { session?.stop() }
@@ -126,7 +122,10 @@ class CaptureService : Service() {
                     Live.set(this, state)
                 }
             } },
-            saved = { uri -> main.post { alerts.saved(uri) } },
+            saved = { uri -> main.post {
+                alerts.saved(uri)
+                Live.set(this, Live.status, clipSaved = true)
+            } },
             muted = { main.post { toast(R.string.silent_error) } },
             ended = { failed -> main.post { complete(failed) } })
         worker.post {

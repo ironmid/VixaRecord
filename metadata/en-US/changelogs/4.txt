@@ -1,0 +1,1 @@
+The floating control stays visible, snaps to the nearest edge when you release it and remembers its position. Tap once to pause or resume a normal recording. In instant replay, tap to save the last 15 or 30 seconds as often as you like without stopping capture. You can queue one more clip while the first is being written. The library updates as soon as each clip is saved.

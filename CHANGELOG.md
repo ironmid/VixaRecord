@@ -1,5 +1,11 @@
 # VixaRecord changes
 
+## 1.1.1
+
+- Keep the floating control visible and remember its edge and height after a drag.
+- Let a single tap pause or resume a normal recording or save another instant replay.
+- Queue one more replay while a clip is being written and refresh the library after each save.
+
 ## 1.1.0
 
 - Instant replay with a bounded 15 or 30 second RAM window and independent MP4 export.
