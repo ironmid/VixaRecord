@@ -1,5 +1,10 @@
 # VixaRecord changes
 
+## Unreleased
+
+- Add an AMOLED black theme and five accent colors.
+- Make the selected profile readable in dark themes.
+
 ## 1.1.1
 
 - Keep the floating control visible and remember its edge and height after a drag.
