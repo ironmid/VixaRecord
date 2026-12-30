@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.view.*
@@ -20,6 +21,9 @@ import kotlin.math.roundToInt
 class Overlay(private val app: Context, private val opacity: Int) {
     companion object {
         private var idle: WeakReference<Overlay>? = null
+        /** Set by the visible studio so its button follows a launcher dismissed elsewhere. */
+        var armedChanged: (() -> Unit)? = null
+        val armed get() = idle?.get()?.view != null
 
         fun arm(context: Context, opacity: Int) {
             disarm()
@@ -32,17 +36,21 @@ class Overlay(private val app: Context, private val opacity: Int) {
             }
             // The attached view owns its listeners. Never keep a dismissed window alive.
             idle = WeakReference(overlay)
+            if (armed) armedChanged?.invoke()
         }
 
         fun disarm() {
+            val visible = armed
             idle?.get()?.close()
             idle = null
+            if (visible) armedChanged?.invoke()
         }
     }
     private val wm = app.getSystemService(WindowManager::class.java)
     private var view: View? = null
     private var number: TextView? = null
     private var bubble: TextView? = null
+    private var target: TextView? = null
     private var reported = false
     private var state = Status()
     private fun dp(n: Int) = (app.resources.displayMetrics.density * n).roundToInt()
@@ -71,6 +79,25 @@ class Overlay(private val app: Context, private val opacity: Int) {
     private fun params(w: Int, h: Int) = LayoutParams(w, h, LayoutParams.TYPE_APPLICATION_OVERLAY,
         LayoutParams.FLAG_NOT_FOCUSABLE or LayoutParams.FLAG_NOT_TOUCH_MODAL or LayoutParams.FLAG_SECURE,
         PixelFormat.TRANSLUCENT)
+
+    /** Drop area for the launcher. It never takes touches, so the drag stays with the ball. */
+    @SuppressLint("RtlHardcoded")
+    private fun showTarget(size: Int, x: Int, y: Int) {
+        if (target != null) return
+        val mark = TextView(app).face("✕", 20f).apply { background = shape(0xee1b1828.toInt(), 32) }
+        val layout = params(size, size).apply {
+            gravity = Gravity.TOP or Gravity.LEFT
+            flags = flags or LayoutParams.FLAG_NOT_TOUCHABLE
+            this.x = x
+            this.y = y
+        }
+        if (runCatching { wm.addView(mark, layout) }.isSuccess) target = mark
+    }
+
+    private fun hideTarget() {
+        target?.let { runCatching { wm.removeViewImmediate(it) } }
+        target = null
+    }
 
     fun render(next: Status) {
         state = next
@@ -153,6 +180,12 @@ class Overlay(private val app: Context, private val opacity: Int) {
                 super.onConfigurationChanged(newConfig)
                 resize()
             }
+
+            override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+                super.onLayout(changed, left, top, right, bottom)
+                // Docked at an edge, the ball would otherwise lose its drags to the back gesture.
+                systemGestureExclusionRects = listOf(Rect(0, 0, width, height))
+            }
         }.face("", 17f)
         bubble = ball
         ball.background = shape(0xff6741cc.toInt(), 32).apply { setStroke(dp(2), Color.WHITE) }
@@ -179,6 +212,15 @@ class Overlay(private val app: Context, private val opacity: Int) {
         var startX = 0
         var startY = 0
         var dragging = false
+        val targetSize = dp(60)
+        fun targetX() = (travelX + size - targetSize) / 2
+        fun targetY() = travelY + size - targetSize - dp(32)
+        fun overTarget(): Boolean {
+            if (target == null) return false
+            val dx = layout.x + size / 2 - targetX() - targetSize / 2
+            val dy = layout.y + size / 2 - targetY() - targetSize / 2
+            return dx * dx + dy * dy < targetSize * targetSize
+        }
         val slop = ViewConfiguration.get(app).scaledTouchSlop
         ball.setOnTouchListener { v, event ->
             when (event.actionMasked) {
@@ -196,10 +238,19 @@ class Overlay(private val app: Context, private val opacity: Int) {
                         dragging = true
                         v.cancelLongPress()
                         v.isPressed = false
+                        if (state.phase == Phase.READY) showTarget(targetSize, targetX(), targetY())
                     }
                     if (dragging) {
                         move((startX + dx).roundToInt(), (startY + dy).roundToInt())
+                        val drop = overTarget()
+                        target?.background = shape(if (drop) 0xffff493f.toInt() else 0xee1b1828.toInt(), 32)
                         if (event.actionMasked == MotionEvent.ACTION_UP) {
+                            hideTarget()
+                            if (drop) {
+                                // Let this touch finish before its window goes away.
+                                v.post { disarm() }
+                                return@setOnTouchListener true
+                            }
                             right = layout.x > travelX / 2
                             vertical = layout.y.toFloat() / travelY.coerceAtLeast(1)
                             prefs.edit().putBoolean("ballRight", right).putFloat("ballY", vertical).apply()
@@ -208,7 +259,10 @@ class Overlay(private val app: Context, private val opacity: Int) {
                         return@setOnTouchListener true
                     }
                 }
-                MotionEvent.ACTION_CANCEL -> dock()
+                MotionEvent.ACTION_CANCEL -> {
+                    hideTarget()
+                    dock()
+                }
             }
             false
         }
@@ -217,6 +271,7 @@ class Overlay(private val app: Context, private val opacity: Int) {
     }
 
     fun close() {
+        hideTarget()
         view?.let { runCatching { wm.removeViewImmediate(it) } }
         view = null
         bubble = null
