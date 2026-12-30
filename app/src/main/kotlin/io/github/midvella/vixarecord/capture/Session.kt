@@ -1,10 +1,14 @@
 package io.github.midvella.vixarecord.capture
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.PixelFormat
 import android.graphics.Point
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.media.AudioManager
+import android.media.Image
+import android.media.ImageReader
 import android.media.projection.MediaProjection
 import android.net.Uri
 import android.os.Build
@@ -16,6 +20,7 @@ import io.github.midvella.vixarecord.R
 import android.view.Display
 import android.view.WindowManager
 import io.github.midvella.vixarecord.domain.*
+import io.github.midvella.vixarecord.storage.Clips
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
@@ -69,6 +74,8 @@ class Session(
     private var startAt = 0L
     private var retried = false
     private var audioWarning = false
+    private var shot: ImageReader? = null
+    private val shotTimeout = Runnable { guarded { endShot(); notice(R.string.shot_error) } }
     // One writer plus one queued tap. Snapshots share immutable samples with the ring.
     private val exports = if (controls.replaySeconds > 0)
         ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, ArrayBlockingQueue(1)) else null
@@ -123,6 +130,51 @@ class Session(
                 notice(e.problemOr(Problem.WRITE).text)
             }
         }
+    }
+
+    /** Android allows one virtual display per consent. Borrow it for a single frame. */
+    fun screenshot() = guarded {
+        if (!status.active || shot != null) return
+        val size = status.encoding!!.size
+        val reader = ImageReader.newInstance(size.width, size.height, PixelFormat.RGBA_8888, 2)
+        shot = reader
+        reader.setOnImageAvailableListener({ guarded { takeShot(it) } }, worker)
+        during(Problem.PROJECTION) { output!!.surface = reader.surface }
+        worker.postDelayed(shotTimeout, 1500)
+    }
+
+    private fun takeShot(reader: ImageReader) {
+        if (reader !== shot) return
+        val picture = runCatching { reader.acquireLatestImage()?.use(::copy) }.getOrNull() ?: return
+        endShot()
+        Thread {
+            notice(try {
+                RecordingSpace(controls.reserveMb).check()
+                Clips(context).saveImage(picture, profile.pattern)
+                R.string.shot_saved
+            } catch (e: Exception) {
+                Log.w("VixaRecord", "Screenshot failed", e)
+                R.string.shot_error
+            })
+        }.start()
+    }
+
+    private fun copy(image: Image): Bitmap {
+        val plane = image.planes[0]
+        val padded = Bitmap.createBitmap(plane.rowStride / plane.pixelStride, image.height, Bitmap.Config.ARGB_8888)
+        padded.copyPixelsFromBuffer(plane.buffer)
+        return Bitmap.createBitmap(padded, 0, 0, image.width, image.height)
+    }
+
+    /** Return the display to the recording. */
+    private fun endShot() {
+        val reader = shot ?: return
+        shot = null
+        worker.removeCallbacks(shotTimeout)
+        during(Problem.PROJECTION) {
+            output!!.surface = if (status.phase == Phase.LIVE) part!!.surface else null
+        }
+        reader.close()
     }
 
     private fun advance() {
@@ -204,7 +256,18 @@ class Session(
             context.screen().oriented(profile.direction), fullDisplay)
     } ?: false
 
-    private fun detach() = during(Problem.PROJECTION) { output?.surface = null }
+    private fun detach() {
+        during(Problem.PROJECTION) { output?.surface = null }
+        dropShot()
+    }
+
+    private fun dropShot() {
+        val reader = shot ?: return
+        shot = null
+        worker.removeCallbacks(shotTimeout)
+        reader.close()
+        notice(R.string.shot_error)
+    }
 
     private fun finishPart(): Uri? {
         val old = part
@@ -251,6 +314,7 @@ class Session(
     fun resume() = guarded {
         if (status.phase == Phase.PAUSED) {
             if (changed()) changeSize() else {
+                dropShot()
                 part!!.resume()
                 during(Problem.PROJECTION) { output!!.surface = part!!.surface }
             }
@@ -268,6 +332,7 @@ class Session(
         runCatching { displays.unregisterDisplayListener(this) }
         runCatching { projection.unregisterCallback(this) }
         runCatching { output?.release() }
+        dropShot()
         val problem = try {
             val uri = finishPart()
             if (uri != null && failure != null && failure != Problem.RESERVE) Problem.INTERRUPTED else failure

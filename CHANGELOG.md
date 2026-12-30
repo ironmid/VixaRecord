@@ -4,6 +4,7 @@
 
 - Drag the floating control from the screen edge without triggering the back gesture.
 - Hide the floating start button from the studio or by dragging it to ✕.
+- Open a menu from the floating control to start, pause, resume, stop, take a screenshot or hide it.
 
 ## 1.1.1
 
