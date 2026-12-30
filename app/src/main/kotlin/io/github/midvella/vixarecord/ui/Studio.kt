@@ -86,16 +86,21 @@ class Studio : Activity() {
     }
 
     private val listener: (Status, Boolean) -> Unit = ::update
+    private val armedListener = { if (page == 0) refresh() }
 
     override fun onStart() {
         super.onStart()
         Live.observers.add(listener)
+        Overlay.armedChanged = armedListener
         update(Live.status)
+        // The launcher may have been dismissed while the studio was in the background.
+        armedListener()
         if (page == 1) load()
     }
 
     override fun onStop() {
         Live.observers.remove(listener)
+        if (Overlay.armedChanged === armedListener) Overlay.armedChanged = null
         super.onStop()
     }
 

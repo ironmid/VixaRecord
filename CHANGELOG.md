@@ -1,5 +1,10 @@
 # VixaRecord changes
 
+## Unreleased
+
+- Drag the floating control from the screen edge without triggering the back gesture.
+- Hide the floating start button from the studio or by dragging it to ✕.
+
 ## 1.1.1
 
 - Keep the floating control visible and remember its edge and height after a drag.

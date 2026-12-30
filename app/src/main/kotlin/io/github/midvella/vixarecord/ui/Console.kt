@@ -153,10 +153,12 @@ fun Studio.console(state: Status) = stack().apply {
             val opacity = preferences.controls.bubbleOpacity
             if (opacity > 0) {
                 space(dp(8))
-                add(button(getString(R.string.arm)) {
-                    if (android.provider.Settings.canDrawOverlays(this@console))
-                        Overlay.arm(this@console, opacity)
-                    else overlayPermission()
+                add(button(getString(if (Overlay.armed) R.string.disarm else R.string.arm)) {
+                    when {
+                        Overlay.armed -> Overlay.disarm()
+                        android.provider.Settings.canDrawOverlays(this@console) -> Overlay.arm(this@console, opacity)
+                        else -> overlayPermission()
+                    }
                 })
             }
             if (replay) {
