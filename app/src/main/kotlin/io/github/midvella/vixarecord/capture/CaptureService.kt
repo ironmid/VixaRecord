@@ -29,7 +29,7 @@ object Live {
     }
 }
 
-enum class Command { START, PAUSE, RESUME, STOP, SAVE, SKIP }
+enum class Command { START, PAUSE, RESUME, STOP, SAVE, SKIP, SCREENSHOT }
 
 fun Context.command(which: Command, consent: Intent? = null) {
     val request = Intent(this, CaptureService::class.java).setAction(which.name)
@@ -79,6 +79,7 @@ class CaptureService : Service() {
                 when (action) {
                     Command.SKIP.name -> session?.skip()
                     Command.SAVE.name -> session?.saveReplay()
+                    Command.SCREENSHOT.name -> session?.screenshot()
                     Command.STOP.name -> session?.stop()
                     Command.PAUSE.name -> session?.pause()
                     Command.RESUME.name -> session?.resume()

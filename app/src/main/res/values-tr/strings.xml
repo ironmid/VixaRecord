@@ -137,7 +137,7 @@
     <string name="editing">Kurgu</string>
     <string name="tools">Kontroller ve gizlilik</string>
     <string name="ball">Yüzen kontrol topu</string>
-    <string name="ball_hint">Sürükleyip bırakın. Top en yakın kenarda görünür kalır ve konumunu hatırlar. Dokunarak kaydı duraklatın, sürdürün veya son anları tekrar kaydedin. Durdurmak için basılı tutun. Android tam ekran kaydında topun yerini karartabilir. Diğer pencereleri dışarıda tutmak için tek uygulama seçin.</string>
+    <string name="ball_hint">Sürükleyip bırakın. Top en yakın kenarda görünür kalır ve konumunu hatırlar. Duraklatma, durdurma, ekran görüntüsü ve gizleme menüsü için dokunun; kaydı durdurmak için basılı tutun. Anlık yakalamada dokununca son anlar kaydedilir, basılı tutunca menü açılır. Kayıttan önce gizlemek için topu ✕ işaretine sürükleyin. Android tam ekran kaydında topun yerini karartabilir. Diğer pencereleri dışarıda tutmak için tek uygulama seçin.</string>
     <string name="overlay_denied">Üstte gösterilemiyor. Bildirimi veya stüdyoyu kullanın.</string>
     <string name="quiet">Kayıt sırasında Rahatsız Etme</string>
     <string name="quiet_hint">Rahatsız Etme erişimini verip bu seçeneği açın. Kayıtta yalnızca alarmlara izin veren mod istenir. Görsel bildirimleri ve arama istisnalarını Android yönetir.</string>
@@ -150,4 +150,11 @@
     <string name="tile_hint">Hızlı ayarları düzenleyip VixaRecord’u panele sürükleyin.</string>
     <string name="add">Ekle</string>
     <string name="arm">Yüzen başlatma topunu göster</string>
+    <string name="disarm">Yüzen başlatma topunu gizle</string>
+    <string name="menu">Kayıt kontrolleri</string>
+    <string name="hide">Topu gizle</string>
+    <string name="hidden">Top gizlendi. Bildirimi veya stüdyoyu kullanın.</string>
+    <string name="screenshot">Ekran görüntüsü</string>
+    <string name="shot_saved">Ekran görüntüsü Pictures/VixaRecord klasörüne kaydedildi</string>
+    <string name="shot_error">Ekran görüntüsü alınamadı. Tekrar deneyin.</string>
 </resources>

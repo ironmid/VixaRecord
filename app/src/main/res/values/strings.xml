@@ -137,7 +137,7 @@
     <string name="editing">Editing</string>
     <string name="tools">Controls and privacy</string>
     <string name="ball">Floating control</string>
-    <string name="ball_hint">Drag to either edge. The control stays visible and remembers its position. Tap to pause or resume a recording, or save another replay. Hold to stop. Android may mask the control in full-screen recordings. Single-app capture excludes other windows.</string>
+    <string name="ball_hint">Drag to either edge. The control stays visible and remembers its position. Tap for pause, stop, screenshot and hide, or hold to stop a recording. In instant replay, tap to save and hold for the menu. Before recording, drag the start button to ✕ to hide it. Android may mask the control in full-screen recordings. Single-app capture excludes other windows.</string>
     <string name="overlay_denied">Overlay unavailable. Use the notification or studio.</string>
     <string name="quiet">Do Not Disturb while recording</string>
     <string name="quiet_hint">Allow Do Not Disturb access, then turn this option on. Requests alarms-only mode during capture. Android controls visual interruptions and call exceptions.</string>
@@ -150,4 +150,11 @@
     <string name="tile_hint">Edit Quick Settings and drag VixaRecord into the panel.</string>
     <string name="add">Add</string>
     <string name="arm">Show floating start button</string>
+    <string name="disarm">Hide floating start button</string>
+    <string name="menu">Recording controls</string>
+    <string name="hide">Hide button</string>
+    <string name="hidden">Button hidden. Use the notification or studio.</string>
+    <string name="screenshot">Screenshot</string>
+    <string name="shot_saved">Screenshot saved in Pictures/VixaRecord</string>
+    <string name="shot_error">Could not take a screenshot. Try again.</string>
 </resources>

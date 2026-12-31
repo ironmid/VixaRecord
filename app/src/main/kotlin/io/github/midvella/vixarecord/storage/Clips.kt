@@ -4,11 +4,13 @@ import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.os.Environment
 import android.provider.MediaStore
+import android.provider.MediaStore.Images.Media as Images
 import android.provider.MediaStore.Video.Media as Video
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -29,6 +31,26 @@ class Clips(private val context: Context) {
             put(Video.RELATIVE_PATH, folder)
             put(Video.IS_PENDING, 1)
         }))
+    }
+
+    fun saveImage(picture: Bitmap, pattern: String) {
+        val stamp = SimpleDateFormat("${pattern}_HH-mm-ss", Locale.ROOT).format(Date())
+        val uri = checkNotNull(resolver.insert(Images.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
+            ContentValues().apply {
+                put(Images.DISPLAY_NAME, "Vixa_$stamp.png")
+                put(Images.MIME_TYPE, "image/png")
+                put(Images.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/VixaRecord/")
+                put(Images.IS_PENDING, 1)
+            }))
+        try {
+            checkNotNull(resolver.openOutputStream(uri)).use {
+                check(picture.compress(Bitmap.CompressFormat.PNG, 100, it))
+            }
+            check(resolver.update(uri, ContentValues().apply { put(Images.IS_PENDING, 0) }, null, null) == 1)
+        } catch (e: Exception) {
+            delete(uri)
+            throw e
+        }
     }
 
     // Check the actual MP4 index if a vendor muxer reports an error on stop.
