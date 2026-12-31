@@ -31,7 +31,7 @@ class Overlay(private val app: Context, private val opacity: Int) {
                 attachBall()
                 bubble?.apply {
                     text = "●"
-                    contentDescription = app.getString(R.string.start)
+                    contentDescription = app.getString(R.string.menu)
                 }
             }
             // The attached view owns its listeners. Never keep a dismissed window alive.
@@ -51,6 +51,8 @@ class Overlay(private val app: Context, private val opacity: Int) {
     private var number: TextView? = null
     private var bubble: TextView? = null
     private var target: TextView? = null
+    private var menu: View? = null
+    private var hidden = false
     private var reported = false
     private var state = Status()
     private fun dp(n: Int) = (app.resources.displayMetrics.density * n).roundToInt()
@@ -80,6 +82,77 @@ class Overlay(private val app: Context, private val opacity: Int) {
         LayoutParams.FLAG_NOT_FOCUSABLE or LayoutParams.FLAG_NOT_TOUCH_MODAL or LayoutParams.FLAG_SECURE,
         PixelFormat.TRANSLUCENT)
 
+    private fun closeMenu() {
+        menu?.let { runCatching { wm.removeViewImmediate(it) } }
+        menu = null
+    }
+
+    private fun hide() {
+        if (state.phase == Phase.READY) return disarm()
+        hidden = true
+        close()
+        Toast.makeText(app, R.string.hidden, Toast.LENGTH_LONG).show()
+    }
+
+    private fun screenshot() {
+        // Keep our own secure window out of the picture.
+        val ball = bubble ?: return
+        ball.visibility = View.INVISIBLE
+        ball.postDelayed({ app.command(Command.SCREENSHOT) }, 150)
+        ball.postDelayed({ ball.visibility = View.VISIBLE }, 900)
+    }
+
+    /** Expand next to the ball, towards the middle of the screen. */
+    @SuppressLint("ClickableViewAccessibility", "RtlHardcoded")
+    private fun toggleMenu(ball: View, at: LayoutParams, travelX: Int, travelY: Int) {
+        if (menu != null) return closeMenu()
+        val panel = LinearLayout(app).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            background = shape(0xf21b1828.toInt(), 24)
+        }
+        fun entry(title: String, action: () -> Unit) = panel.addView(TextView(app).face(title, 16f).apply {
+            gravity = Gravity.CENTER_VERTICAL or Gravity.START
+            minWidth = dp(150)
+            setPadding(dp(16), 0, dp(16), 0)
+            setOnClickListener { closeMenu(); action() }
+        }, LinearLayout.LayoutParams(-1, dp(48)))
+        if (state.phase == Phase.READY) entry(app.getString(R.string.start)) { start() }
+        else {
+            if (state.replaySeconds > 0)
+                entry(app.getString(R.string.save_last, state.replaySeconds)) { app.command(Command.SAVE) }
+            if (state.phase == Phase.LIVE) entry(app.getString(R.string.pause)) { app.command(Command.PAUSE) }
+            else entry(app.getString(R.string.resume)) { app.command(Command.RESUME) }
+            entry(app.getString(R.string.screenshot)) { screenshot() }
+            entry(app.getString(R.string.stop)) { app.command(Command.STOP) }
+        }
+        entry(app.getString(R.string.hide)) { hide() }
+        panel.setOnTouchListener { _, event ->
+            if (event.actionMasked == MotionEvent.ACTION_OUTSIDE) {
+                val spot = IntArray(2).also(ball::getLocationOnScreen)
+                // The ball toggles the menu itself.
+                if (!Rect(spot[0], spot[1], spot[0] + ball.width, spot[1] + ball.height)
+                        .contains(event.rawX.toInt(), event.rawY.toInt())) closeMenu()
+            }
+            false
+        }
+        panel.measure(0, 0)
+        val layout = params(-2, -2).apply {
+            gravity = Gravity.TOP or Gravity.LEFT
+            flags = flags or LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+            x = if (at.x > travelX / 2) at.x - panel.measuredWidth - dp(8) else at.x + at.width + dp(8)
+            y = at.y.coerceAtMost(travelY + at.height - panel.measuredHeight).coerceAtLeast(0)
+        }
+        if (runCatching { wm.addView(panel, layout) }.isSuccess) menu = panel
+    }
+
+    // Consent removes the launcher once it actually opens.
+    private fun start() {
+        runCatching {
+            app.startActivity(Intent(app, Consent::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.onFailure { Toast.makeText(app, R.string.open_error, Toast.LENGTH_LONG).show() }
+    }
+
     /** Drop area for the launcher. It never takes touches, so the drag stays with the ball. */
     @SuppressLint("RtlHardcoded")
     private fun showTarget(size: Int, x: Int, y: Int) {
@@ -100,6 +173,7 @@ class Overlay(private val app: Context, private val opacity: Int) {
     }
 
     fun render(next: Status) {
+        if (next.phase != state.phase) closeMenu()
         state = next
         if (next.phase == Phase.COUNTDOWN) {
             if (number == null && !reported) {
@@ -118,7 +192,7 @@ class Overlay(private val app: Context, private val opacity: Int) {
                 show(panel, params(-2, -2).apply { gravity = Gravity.CENTER })
             }
             number?.text = "%d".format(next.seconds)
-        } else if (next.active && opacity > 0) {
+        } else if (next.active && opacity > 0 && !hidden) {
             if (bubble == null && !reported) {
                 close()
                 attachBall()
@@ -127,11 +201,11 @@ class Overlay(private val app: Context, private val opacity: Int) {
             bubble?.apply {
                 text = when {
                     replay -> "↶${next.replaySeconds}"
-                    next.phase == Phase.LIVE -> "Ⅱ"
-                    else -> "▶"
+                    next.phase == Phase.LIVE -> "●"
+                    else -> "Ⅱ"
                 }
                 contentDescription = if (replay) app.getString(R.string.save_last, next.replaySeconds)
-                    else app.getString(if (next.phase == Phase.LIVE) R.string.pause else R.string.resume)
+                    else app.getString(R.string.menu)
             }
         } else close()
     }
@@ -160,6 +234,7 @@ class Overlay(private val app: Context, private val opacity: Int) {
             move(if (right) travelX - margin else margin, (vertical * travelY).roundToInt())
         }
         fun resize() {
+            closeMenu()
             val metrics = app.resources.displayMetrics
             var width = metrics.widthPixels
             var height = metrics.heightPixels
@@ -190,21 +265,16 @@ class Overlay(private val app: Context, private val opacity: Int) {
         bubble = ball
         ball.background = shape(0xff6741cc.toInt(), 32).apply { setStroke(dp(2), Color.WHITE) }
         ball.setOnClickListener {
-            if (state.phase == Phase.READY) {
-                // Consent removes the launcher once it actually opens.
-                runCatching {
-                    app.startActivity(Intent(app, Consent::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                }.onFailure { Toast.makeText(app, R.string.open_error, Toast.LENGTH_LONG).show() }
-                return@setOnClickListener
-            }
-            app.command(when {
-                state.replaySeconds > 0 -> Command.SAVE
-                state.phase == Phase.LIVE -> Command.PAUSE
-                else -> Command.RESUME
-            })
+            // A replay is worth saving without a detour through the menu.
+            if (state.replaySeconds > 0 && menu == null) app.command(Command.SAVE)
+            else toggleMenu(ball, layout, travelX, travelY)
         }
         ball.setOnLongClickListener {
-            if (state.phase == Phase.READY) disarm() else app.command(Command.STOP)
+            when {
+                state.phase == Phase.READY -> disarm()
+                state.replaySeconds > 0 -> toggleMenu(ball, layout, travelX, travelY)
+                else -> app.command(Command.STOP)
+            }
             true
         }
         var x = 0f
@@ -238,6 +308,7 @@ class Overlay(private val app: Context, private val opacity: Int) {
                         dragging = true
                         v.cancelLongPress()
                         v.isPressed = false
+                        closeMenu()
                         if (state.phase == Phase.READY) showTarget(targetSize, targetX(), targetY())
                     }
                     if (dragging) {
@@ -271,6 +342,7 @@ class Overlay(private val app: Context, private val opacity: Int) {
     }
 
     fun close() {
+        closeMenu()
         hideTarget()
         view?.let { runCatching { wm.removeViewImmediate(it) } }
         view = null
